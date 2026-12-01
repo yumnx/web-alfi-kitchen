@@ -6,24 +6,29 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
-{
-    foreach (['categories', 'menus', 'orders', 'order_items', 'payments'] as $tableName) {
-        Schema::table($tableName, function (Blueprint $table) {
-            $table->softDeletes();
-        });
-    }
-}
+    {
+        $tables = ['categories', 'menus', 'orders', 'order_items', 'payments', 'testimonials'];
 
-public function down(): void
-{
-    foreach (['categories', 'menus', 'orders', 'order_items', 'payments'] as $tableName) {
-        Schema::table($tableName, function (Blueprint $table) {
-            $table->dropSoftDeletes();
-        });
+        foreach ($tables as $tableName) {
+            if (Schema::hasTable($tableName) && !Schema::hasColumn($tableName, 'deleted_at')) {
+                Schema::table($tableName, function (Blueprint $table) {
+                    $table->softDeletes();
+                });
+            }
+        }
     }
-}
+
+    public function down(): void
+    {
+        $tables = ['categories', 'menus', 'orders', 'order_items', 'payments', 'testimonials'];
+
+        foreach ($tables as $tableName) {
+            if (Schema::hasTable($tableName) && Schema::hasColumn($tableName, 'deleted_at')) {
+                Schema::table($tableName, function (Blueprint $table) {
+                    $table->dropSoftDeletes();
+                });
+            }
+        }
+    }
 };

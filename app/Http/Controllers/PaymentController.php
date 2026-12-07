@@ -17,26 +17,49 @@ class PaymentController extends Controller
 
     // Menyimpan data pembayaran baru (DP / Full / Pelunasan)
     public function store(Request $request)
-    {
-        $validated = $request->validate([
-            'order_id' => 'required|exists:orders,id',
-            'payment_type' => 'required|in:full,dp,settlement',
-            'payment_method' => 'required|string|max:50',
-            'amount' => 'required|numeric|min:0',
-            'payment_proof' => 'nullable|string',
-        ]);
+{
+    $validated = $request->validate([
+        'order_id' => 'required|exists:orders,id',
+        'payment_type' => 'required|in:full,dp,settlement',
+        'payment_method' => 'required|string|max:50',
+        'amount' => 'required|numeric|min:0',
+        'payment_proof' => 'nullable|string',
+    ]);
 
-        $payment = Payment::create($validated);
+    $order = Order::findOrFail($validated['order_id']);
 
-        return redirect()->back()->with('success', 'Data pembayaran berhasil dikirim dan menunggu verifikasi.');
+    // Customer hanya boleh membayar pesanannya sendiri.
+    if (
+        auth()->user()->role !== 'admin' &&
+        $order->user_id !== auth()->id()
+    ) {
+        abort(403, 'Anda tidak memiliki akses ke pesanan ini.');
     }
+
+    $payment = $order->payments()->create($validated);
+
+    return redirect()->back()->with(
+        'success',
+        'Data pembayaran berhasil dikirim dan menunggu verifikasi.'
+    );
+}
 
     // Menampilkan detail 1 pembayaran
     public function show($id)
-    {
-        $payment = Payment::with('order')->findOrFail($id);
-        return response()->json($payment);
+{
+    $payment = Payment::with('order')->findOrFail($id);
+
+    // Customer hanya boleh melihat pembayaran miliknya.
+    // Admin boleh melihat semua pembayaran.
+    if (
+        auth()->user()->role !== 'admin' &&
+        $payment->order->user_id !== auth()->id()
+    ) {
+        abort(403, 'Anda tidak memiliki akses ke pembayaran ini.');
     }
+
+    return response()->json($payment);
+}
 
     // Verifikasi atau update status pembayaran oleh admin
     public function update(Request $request, $id)

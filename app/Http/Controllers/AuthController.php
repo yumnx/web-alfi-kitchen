@@ -49,9 +49,10 @@ class AuthController extends Controller
         ]);
 
         User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'password' => Hash::make($validated['password']),
+    'name' => $validated['name'],
+    'email' => $validated['email'],
+    'password' => Hash::make($validated['password']),
+    'role' => 'customer',
         ]);
 
         return redirect()->route('login')->with('success', 'Registrasi berhasil! Silakan masuk menggunakan akun yang baru Anda buat.');

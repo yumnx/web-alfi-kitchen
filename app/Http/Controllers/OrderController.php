@@ -22,7 +22,6 @@ class OrderController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'user_id' => 'required|exists:users,id',
             'delivery_date' => 'required|date|after_or_equal:today',
             'delivery_time' => 'required',
             'delivery_address' => 'required|string',
@@ -47,7 +46,7 @@ class OrderController extends Controller
 
         // Simpan data Order utama
         $order = Order::create([
-            'user_id' => $validated['user_id'],
+            'user_id' => Auth::id(),
             'order_code' => 'ORD-' . strtoupper(Str::random(8)),
             'delivery_date' => $validated['delivery_date'],
             'delivery_time' => $validated['delivery_time'],
@@ -84,10 +83,24 @@ class OrderController extends Controller
 
     // Menampilkan detail 1 pesanan lengkap
     public function show($id)
-    {
-        $order = Order::with(['user', 'orderItems.menu', 'payments'])->findOrFail($id);
-        return response()->json($order);
+{
+    $order = Order::with([
+        'user',
+        'orderItems.menu',
+        'payments'
+    ])->findOrFail($id);
+
+    // Admin boleh melihat semua pesanan.
+    // Customer hanya boleh melihat pesanan miliknya.
+    if (
+        Auth::user()->role !== 'admin' &&
+        $order->user_id !== Auth::id()
+    ) {
+        abort(403, 'Anda tidak memiliki akses ke pesanan ini.');
     }
+
+    return response()->json($order);
+}
 
     // Mengupdate status pesanan atau jadwal pengiriman
     public function update(Request $request, $id)

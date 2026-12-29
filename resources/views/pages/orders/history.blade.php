@@ -19,9 +19,6 @@
     .anim-hist-hero { opacity: 0; animation: fadeSlideUp 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.1s forwards; }
     .anim-hist-pill { opacity: 0; animation: fadeSlideUp 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.22s forwards; }
 
-    /* ============================================================
-       1. HERO TERAKOTA PEKAT (MENYATU DENGAN NAVBAR PUTIH)
-       ============================================================ */
     .history-hero-bold {
         position: relative;
         background: radial-gradient(circle at 65% 42%, #B84214 0%, #7B2809 62%, #421203 100%);
@@ -43,9 +40,6 @@
         user-select: none;
     }
 
-    /* ============================================================
-       2. KARTU PROFIL MELAYANG & GELEMBUNG RIWAYAT PESANAN
-       ============================================================ */
     .user-profile-pill {
         background-color: #FFF9F2;
         border-radius: 999px;
@@ -90,12 +84,26 @@
         padding: 11px 16px;
         margin-bottom: 8px;
     }
+    .payment-action-box {
+        background: #FFF3E6;
+        border: 1.5px dashed rgba(228, 112, 29, 0.55);
+        border-radius: 22px;
+        padding: 1.15rem;
+        margin-top: 0.75rem;
+        margin-bottom: 1rem;
+    }
     .status-indicator-dot {
         display: inline-block;
         width: 9px;
         height: 9px;
         border-radius: 50%;
         margin-right: 7px;
+    }
+    .timer-badge {
+        background-color: #7B2809;
+        color: #FFF9F2;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.04em;
     }
 
     @media (max-width: 767.98px) {
@@ -114,7 +122,7 @@
             Riwayat <span style="color: var(--ak-saffron); font-style: italic;">Pesanan</span> Saya
         </h1>
         <p class="small mb-0" style="max-width: 560px; color: rgba(255, 249, 242, 0.84);">
-            Pantau status pemrosesan katering dan lihat daftar lengkap hidangan yang pernah Anda pesan di Alfi Kitchen.
+            Pantau status pemrosesan katering, unggah bukti transfer dalam 24 jam, dan lihat daftar lengkap hidangan yang pernah Anda pesan di Alfi Kitchen.
         </p>
     </div>
 </section>
@@ -151,20 +159,45 @@
 <!-- DAFTAR PESANAN USER -->
 <section class="py-5" style="background-color: var(--ak-cream);">
     <div class="container pb-4">
+        <!-- FLASH MESSAGES -->
+        @if(session('success'))
+            <div class="alert alert-success border-0 rounded-4 shadow-sm mb-4">
+                <i class="bi bi-check-circle-fill me-2"></i>{{ session('success') }}
+            </div>
+        @endif
+        @if(session('error'))
+            <div class="alert alert-danger border-0 rounded-4 shadow-sm mb-4">
+                <i class="bi bi-exclamation-circle-fill me-2"></i>{{ session('error') }}
+            </div>
+        @endif
+        @if($errors->any())
+            <div class="alert alert-danger border-0 rounded-4 shadow-sm mb-4">
+                <ul class="mb-0 small">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
         <div class="row g-4">
             @forelse($orders as $order)
                 @php
+                    $hasPaymentProof = $order->payments->isNotEmpty();
+                    $deadlineIso = $order->created_at->copy()->addHours(24)->toIso8601String();
+                    $needsPayment = $order->status === 'pending' && $order->payment_status === 'unpaid' && !$hasPaymentProof;
+
                     $statusLabel = match($order->status) {
                         'completed' => 'Pesanan Selesai',
-                        'processing', 'confirmed' => 'Sedang Diproses Dapur',
+                        'processing', 'confirmed', 'cooking', 'on_delivery' => 'Sedang Diproses Dapur',
                         'cancelled' => 'Dibatalkan',
-                        default => 'Menunggu Konfirmasi Admin',
+                        default => $hasPaymentProof ? 'Menunggu Verifikasi Admin' : 'Menunggu Pembayaran',
                     };
                     $statusColor = match($order->status) {
                         'completed' => '#2E7D32',
-                        'processing', 'confirmed' => '#D97706',
+                        'processing', 'confirmed', 'cooking', 'on_delivery' => '#D97706',
                         'cancelled' => '#C62828',
-                        default => '#E4701D',
+                        default => $hasPaymentProof ? '#0284C7' : '#E4701D',
                     };
                 @endphp
 
@@ -180,7 +213,7 @@
                                     Jadwal Kirim: {{ \Carbon\Carbon::parse($order->delivery_date)->format('d M Y') }}, pukul {{ $order->delivery_time }} WIB
                                 </small>
                             </div>
-                            <span class="small fw-bold" style="color: {{ $statusColor }};">
+                            <span class="small fw-bold text-end" style="color: {{ $statusColor }};">
                                 <span class="status-indicator-dot" style="background-color: {{ $statusColor }};"></span>{{ $statusLabel }}
                             </span>
                         </div>
@@ -205,24 +238,82 @@
                         </div>
 
                         <!-- Alamat Pengiriman -->
-                        <p class="small text-muted mb-3">
+                        <p class="small text-muted mb-2">
                             <i class="bi bi-geo-alt-fill me-1" style="color: var(--ak-flame);"></i>{{ $order->delivery_address }}
                         </p>
 
+                        <!-- BOX PEMBAYARAN, TIMER 24 JAM & UPLOAD BUKTI (KHUSUS BELUM BAYAR) -->
+                        @if($needsPayment)
+                            <div class="payment-action-box">
+                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                    <span class="small fw-bold" style="color: var(--ak-crimson);">
+                                        <i class="bi bi-clock-history me-1"></i>Sisa Waktu Bayar:
+                                    </span>
+                                    <span class="badge rounded-pill timer-badge px-3 py-2 countdown-timer"
+                                          data-deadline="{{ $deadlineIso }}">
+                                        Menghitung...
+                                    </span>
+                                </div>
+
+                                <div class="small text-dark mb-3 p-2 rounded-3" style="background: rgba(255,255,255,0.75);">
+                                    <strong>Tujuan Transfer:</strong><br>
+                                    BCA: <strong>1234-567-890</strong> a.n. Alfi Kitchen<br>
+                                    Mandiri: <strong>987-000-123456</strong> a.n. Alfi Kitchen
+                                </div>
+
+                                <form action="{{ route('payments.store') }}" method="POST" enctype="multipart/form-data">
+                                    @csrf
+                                    <input type="hidden" name="order_id" value="{{ $order->id }}">
+                                    <input type="hidden" name="payment_type" value="full">
+
+                                    <div class="mb-2">
+                                        <select name="payment_method" class="form-select form-select-sm rounded-3" required>
+                                            <option value="Transfer BCA">Transfer Bank BCA</option>
+                                            <option value="Transfer Mandiri">Transfer Bank Mandiri</option>
+                                        </select>
+                                    </div>
+                                    <div class="mb-2">
+                                        <input type="file" name="payment_proof" accept="image/png,image/jpeg,image/jpg" class="form-control form-control-sm rounded-3" required>
+                                    </div>
+                                    <button type="submit" class="btn btn-sm w-100 rounded-pill fw-bold text-white" style="background: linear-gradient(135deg, #E4701D, #7B2809);">
+                                        <i class="bi bi-upload me-1"></i>Unggah Bukti Transfer
+                                    </button>
+                                </form>
+                            </div>
+                        @elseif($hasPaymentProof && $order->payment_status !== 'paid' && $order->status !== 'cancelled')
+                            <div class="alert alert-info py-2 px-3 rounded-4 small mb-3 border-0">
+                                <i class="bi bi-hourglass-split me-1"></i>Bukti transfer sudah diterima &amp; sedang diverifikasi oleh admin.
+                            </div>
+                        @endif
+
                         <!-- Footer Total & Aksi -->
-                        <div class="mt-auto pt-3 border-top d-flex justify-content-between align-items-center" style="border-color: #E0CBB7 !important;">
+                        <div class="mt-auto pt-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2" style="border-color: #E0CBB7 !important;">
                             <div>
-                                <small class="text-muted d-block">Total Pembayaran ({{ $order->payment_status === 'paid' ? 'Lunas' : 'Verifikasi Bukti' }})</small>
+                                <small class="text-muted d-block">Total Pembayaran ({{ $order->payment_status === 'paid' ? 'Lunas' : ($hasPaymentProof ? 'Verifikasi Bukti' : 'Belum Dibayar') }})</small>
                                 <strong class="fs-5" style="color: var(--ak-espresso);">Rp {{ number_format($order->total_price, 0, ',', '.') }}</strong>
                             </div>
 
-                            @if($order->status === 'completed')
-                                <a href="{{ route('testimoni') }}"
-                                   class="btn btn-sm rounded-pill px-4 py-2 fw-semibold text-white"
-                                   style="background: linear-gradient(135deg, #E4701D, #B84214);">
-                                    Beri Ulasan <i class="bi bi-star-fill ms-1"></i>
-                                </a>
-                            @endif
+                            <div class="d-flex align-items-center gap-2">
+                                @if($order->status === 'pending' && $order->payment_status === 'unpaid' && !$hasPaymentProof)
+    @can('delete', $order)
+        <form action="{{ route('orders.cancel', $order->id) }}" method="POST" onsubmit="return confirm('Yakin ingin membatalkan pesanan {{ $order->order_code }}?');">
+            @csrf
+            @method('PATCH')
+            <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3 py-2 fw-semibold">
+                Batalkan
+            </button>
+        </form>
+    @endcan
+@endif
+
+                                @if($order->status === 'completed')
+                                    <a href="{{ route('testimoni') }}"
+                                       class="btn btn-sm rounded-pill px-4 py-2 fw-semibold text-white"
+                                       style="background: linear-gradient(135deg, #E4701D, #B84214);">
+                                        Beri Ulasan <i class="bi bi-star-fill ms-1"></i>
+                                    </a>
+                                @endif
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -240,4 +331,39 @@
         </div>
     </div>
 </section>
+
+<!-- SCRIPT COUNTDOWN TIMER 24 JAM -->
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const timers = document.querySelectorAll('.countdown-timer');
+
+    function updateTimers() {
+        const now = new Date().getTime();
+
+        timers.forEach(timer => {
+            const deadline = new Date(timer.dataset.deadline).getTime();
+            const distance = deadline - now;
+
+            if (distance <= 0) {
+                timer.textContent = 'Waktu Habis';
+                timer.classList.remove('timer-badge');
+                timer.classList.add('bg-danger');
+                return;
+            }
+
+            const hours = Math.floor((distance / (1000 * 60 * 60)));
+            const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+            const pad = (n) => String(n).padStart(2, '0');
+            timer.textContent = `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+        });
+    }
+
+    if (timers.length > 0) {
+        updateTimers();
+        setInterval(updateTimers, 1000);
+    }
+});
+</script>
 @endsection

@@ -244,7 +244,7 @@
      ================================================================= -->
 <section class="menu-hero-bold">
     <div class="menu-hero-diagonal"></div>
-    <div class="menu-watermark">ALFI KITCHEN</div>
+
 
 
     <div class="container position-relative" style="z-index: 3;">

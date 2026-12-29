@@ -197,11 +197,11 @@
                                         <div class="col-sm-5">
                                             <label class="small fw-semibold text-muted mb-1">Status Pesanan</label>
                                             <select name="status" class="form-select form-select-sm soft-admin-input">
-                                                <option value="pending" {{ $order->status === 'pending' ? 'selected' : '' }}>Menunggu Konfirmasi</option>
-                                                <option value="processing" {{ in_array($order->status, ['processing', 'confirmed']) ? 'selected' : '' }}>Sedang Diproses</option>
-                                                <option value="completed" {{ $order->status === 'completed' ? 'selected' : '' }}>Selesai (Bisa Diulas)</option>
-                                                <option value="cancelled" {{ $order->status === 'cancelled' ? 'selected' : '' }}>Dibatalkan</option>
-                                            </select>
+    <option value="pending" {{ $order->status === 'pending' ? 'selected' : '' }}>Menunggu Pembayaran / Konfirmasi</option>
+    <option value="confirmed" {{ in_array($order->status, ['processing', 'confirmed', 'cooking', 'on_delivery']) ? 'selected' : '' }}>Sedang Diproses</option>
+    <option value="completed" {{ $order->status === 'completed' ? 'selected' : '' }}>Selesai (Bisa Diulas)</option>
+    <option value="cancelled" {{ $order->status === 'cancelled' ? 'selected' : '' }}>Dibatalkan</option>
+</select>
                                         </div>
                                         <div class="col-sm-4">
                                             <label class="small fw-semibold text-muted mb-1">Pembayaran</label>

@@ -8,6 +8,7 @@ use App\Models\Menu;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 class OrderController extends Controller
 {
@@ -18,24 +19,23 @@ class OrderController extends Controller
         return response()->json($orders);
     }
 
-    // Membuat pesanan baru sekaligus menyimpan rincian itemnya (OrderItem)
+    // Membuat pesanan baru (tanpa upload bukti transfer; pembayaran dilakukan maksimal 24 jam di Riwayat Pesanan)
     public function store(Request $request)
     {
+        $minDate = now()->addDays(3)->format('Y-m-d');
+
         $validated = $request->validate([
-            'delivery_date' => 'required|date|after_or_equal:today',
+            'delivery_date' => 'required|date|after_or_equal:' . $minDate,
             'delivery_time' => 'required',
             'delivery_address' => 'required|string',
             'notes' => 'nullable|string',
-            'payment_method' => 'required|string|max:50',
-            'payment_proof' => 'required|image|mimes:jpg,jpeg,png|max:2048',
             'items' => 'required|array|min:1',
             'items.*.menu_id' => 'required|exists:menus,id',
             'items.*.quantity' => 'required|integer|min:1',
             'items.*.item_notes' => 'nullable|string',
+        ], [
+            'delivery_date.after_or_equal' => 'Pemesanan katering minimal dilakukan H-3 sebelum tanggal pengiriman (paling cepat tanggal ' . now()->addDays(3)->translatedFormat('d F Y') . ').',
         ]);
-
-        // Simpan file bukti transfer ke storage/app/public/payments
-        $proofPath = $request->file('payment_proof')->store('payments', 'public');
 
         // Hitung total harga dari seluruh item yang dipesan
         $totalPrice = 0;
@@ -69,38 +69,26 @@ class OrderController extends Controller
             ]);
         }
 
-        // Simpan data bukti pembayaran ke tabel payments via relasi Eloquent
-        $order->payments()->create([
-            'payment_type' => 'full',
-            'payment_method' => $validated['payment_method'],
-            'amount' => $totalPrice,
-            'payment_proof' => $proofPath,
-            'status' => 'pending',
-        ]);
-
-        return redirect()->route('menu')->with('success', 'Pesanan berhasil dibuat (' . $order->order_code . ') dan bukti transfer sedang diverifikasi admin!');
+        // Redirect ke halaman Riwayat Pesanan agar user langsung bisa melihat timer 24 jam & upload bukti bayar
+        return redirect()->route('orders.history')->with(
+    'success',
+    'Pesanan berhasil dibuat (' . $order->order_code . ')! Silakan pilih metode pembayaran dan unggah bukti transfer dalam waktu 24 jam.'
+);
     }
 
     // Menampilkan detail 1 pesanan lengkap
     public function show($id)
-{
-    $order = Order::with([
-        'user',
-        'orderItems.menu',
-        'payments'
-    ])->findOrFail($id);
+    {
+        $order = Order::with([
+            'user',
+            'orderItems.menu',
+            'payments'
+        ])->findOrFail($id);
 
-    // Admin boleh melihat semua pesanan.
-    // Customer hanya boleh melihat pesanan miliknya.
-    if (
-        Auth::user()->role !== 'admin' &&
-        $order->user_id !== Auth::id()
-    ) {
-        abort(403, 'Anda tidak memiliki akses ke pesanan ini.');
+        Gate::authorize('view', $order);
+
+        return response()->json($order);
     }
-
-    return response()->json($order);
-}
 
     // Mengupdate status pesanan atau jadwal pengiriman
     public function update(Request $request, $id)
@@ -123,6 +111,9 @@ class OrderController extends Controller
     public function destroy($id)
     {
         $order = Order::findOrFail($id);
+
+        Gate::authorize('delete', $order);
+
         $order->orderItems()->delete(); // Soft delete item di dalamnya
         $order->delete(); // Soft delete order utama
 
@@ -160,6 +151,34 @@ class OrderController extends Controller
             ->latest()
             ->get();
 
+        // Otomatis batalkan pesanan yang belum dibayar dan sudah melewati 24 jam
+        foreach ($orders as $order) {
+            if (
+                $order->status === 'pending' &&
+                $order->payment_status === 'unpaid' &&
+                $order->payments->isEmpty() &&
+                now()->greaterThan($order->created_at->copy()->addHours(24))
+            ) {
+                $order->update(['status' => 'cancelled']);
+            }
+        }
+
         return view('pages.orders.history', compact('user', 'orders'));
     }
+
+    // Customer membatalkan pesanannya sendiri
+    public function cancel($id)
+{
+    $order = Order::findOrFail($id);
+
+    Gate::authorize('delete', $order);
+
+    if ($order->status !== 'pending' || $order->payment_status === 'paid' || $order->payments()->exists()) {
+        return redirect()->back()->with('error', 'Pesanan yang sudah mengirim bukti pembayaran atau sedang diproses tidak dapat dibatalkan.');
+    }
+
+    $order->update(['status' => 'cancelled']);
+
+    return redirect()->back()->with('success', 'Pesanan ' . $order->order_code . ' berhasil dibatalkan.');
+}
 }

@@ -46,32 +46,32 @@ class AdminController extends Controller
         ));
     }
 
-    public function updateOrderStatus(Request $request, $id)
-    {
-        $this->authorizeAdmin();
+   public function updateOrderStatus(Request $request, $id)
+{
+    $this->authorizeAdmin();
 
-        $validated = $request->validate([
-            'status' => 'required|in:pending,processing,completed,cancelled',
-            'payment_status' => 'required|in:pending,paid,rejected',
-        ]);
-
-        $order = Order::findOrFail($id);
-        $order->update([
-            'status' => $validated['status'],
-            'payment_status' => $validated['payment_status'],
-        ]);
-
-        // Sinkronkan status pembayaran pada tabel payments jika ada
-/** @var \App\Models\Payment|null $latestPayment */
-$latestPayment = $order->payments()->latest()->first();
-if ($latestPayment) {
-    $latestPayment->update([
-        'status' => $validated['payment_status'] === 'paid' ? 'verified' : $validated['payment_status'],
+    $validated = $request->validate([
+        'status' => 'required|in:pending,confirmed,completed,cancelled',
+        'payment_status' => 'required|in:pending,paid,rejected',
     ]);
-}
 
-        return redirect()->route('admin.dashboard')->with('success', 'Status pesanan ' . $order->order_code . ' berhasil diperbarui.');
+    $order = Order::findOrFail($id);
+    $order->update([
+        'status' => $validated['status'],
+        'payment_status' => $validated['payment_status'],
+    ]);
+
+    // Sinkronkan status pembayaran pada tabel payments jika ada
+    /** @var \App\Models\Payment|null $latestPayment */
+    $latestPayment = $order->payments()->latest()->first();
+    if ($latestPayment) {
+        $latestPayment->update([
+            'status' => $validated['payment_status'] === 'paid' ? 'verified' : $validated['payment_status'],
+        ]);
     }
+
+    return redirect()->route('admin.dashboard')->with('success', 'Status pesanan ' . $order->order_code . ' berhasil diperbarui.');
+}
 
     public function storeMenu(Request $request)
     {

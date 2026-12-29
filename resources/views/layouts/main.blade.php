@@ -299,10 +299,10 @@
     </main>
 
     <!-- FLOATING WHATSAPP BUTTON -->
-    <a href="https://wa.me/628xxxxxxxxxx?text=Halo%20Alfi%20Kitchen,%20saya%20ingin%20konsultasi%20menu"
-       class="floating-wa-btn" target="_blank" title="Chat via WhatsApp">
-        <i class="bi bi-whatsapp"></i>
-    </a>
+    <a href="https://wa.me/6282122307547?text=Halo%20Alfi%20Kitchen,%20saya%20ingin%20konsultasi%20menu"
+   class="floating-wa-btn" target="_blank" rel="noopener noreferrer" title="Chat via WhatsApp">
+    <i class="bi bi-whatsapp"></i>
+</a>
 
     <!-- FOOTER RINGKAS & PENDEK -->
     <footer class="ak-compact-footer">

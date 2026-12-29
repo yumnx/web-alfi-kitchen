@@ -24,9 +24,7 @@
     .anim-order-left { opacity: 0; animation: slideUpOrganic 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.2s forwards; }
     .anim-order-right { opacity: 0; animation: slideUpOrganic 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.32s forwards; }
 
-    /* ============================================================
-       1. HERO TERAKOTA PEKAT (MENYATU DENGAN NAVBAR PUTIH)
-       ============================================================ */
+    /* 1. HERO TERAKOTA PEKAT */
     .order-hero-bold {
         position: relative;
         background: radial-gradient(circle at 70% 42%, #B84214 0%, #7B2809 62%, #421203 100%);
@@ -53,9 +51,7 @@
         animation: herbSway 4.8s ease-in-out infinite;
     }
 
-    /* ============================================================
-       2. FORM PEMESANAN & PANEL PEMBAYARAN ORGANIK
-       ============================================================ */
+    /* 2. FORM PEMESANAN & PANEL PEMBAYARAN ORGANIK */
     .order-body-band {
         background-color: var(--ak-cream);
         padding: 3.5rem 0 6rem;
@@ -66,6 +62,14 @@
         padding: 2.35rem;
         box-shadow: 0 16px 40px rgba(74, 21, 3, 0.06);
     }
+   .h3-warning-banner {
+    background-color: #FFF8EE;
+    border: 1px solid #F0D9C0;
+    border-left: 4px solid var(--ak-flame);
+    color: var(--ak-espresso);
+    border-radius: 18px;
+    padding: 1rem 1.35rem;
+}
     .menu-item-bubble {
         background-color: #F8EDE3;
         border-radius: 26px 26px 26px 6px;
@@ -89,7 +93,7 @@
         box-shadow: 0 0 0 0.2rem rgba(228, 112, 29, 0.16);
     }
 
-    /* Panel Kanan: Ringkasan & Bukti Transfer Terakota Gelap */
+    /* Panel Kanan: Ringkasan Pesanan */
     .payment-summary-blob {
         position: sticky;
         top: 96px;
@@ -139,7 +143,7 @@
             Pesan Sajian untuk <span style="color: var(--ak-saffron); font-style: italic;">Acaramu</span>
         </h1>
         <p class="small mb-0" style="max-width: 580px; color: rgba(255, 249, 242, 0.84);">
-            Pilih paket hidangan favorit, tentukan waktu pengiriman, dan unggah bukti transfer agar pesanan langsung dijadwalkan oleh dapur Ibu Alfi.
+            Pilih paket hidangan favorit dan tentukan waktu pengiriman. Setelah pesanan dibuat, kamu punya waktu 24 jam untuk melakukan pembayaran di halaman Riwayat Pesanan.
         </p>
     </div>
 </section>
@@ -154,6 +158,17 @@
 <!-- FORM PEMESANAN -->
 <section class="order-body-band">
     <div class="container">
+        <!-- BANNER PERINGATAN H-3 -->
+        <div class="h3-warning-banner d-flex align-items-start gap-3 mb-4 anim-order-hero">
+    <i class="bi bi-calendar-check fs-4 mt-1" style="color: var(--ak-flame);"></i>
+    <div>
+        <div class="fw-semibold mb-1" style="color: var(--ak-crimson);">Informasi Jadwal Pemesanan</div>
+        <p class="small mb-0 text-muted">
+            Untuk memastikan bahan selalu segar dan dimasak maksimal, pemesanan katering tersedia minimal <strong>3 hari (H-3)</strong> sebelum tanggal acara.
+        </p>
+    </div>
+</div>
+
         @if ($errors->any())
             <div class="alert alert-danger border-0 rounded-4 mb-4 shadow-sm">
                 <ul class="mb-0 small">
@@ -164,7 +179,7 @@
             </div>
         @endif
 
-        <form action="{{ route('orders.store') }}" method="POST" enctype="multipart/form-data">
+        <form action="{{ route('orders.store') }}" method="POST">
             @csrf
             <input type="hidden" name="user_id" value="{{ Auth::id() }}">
 
@@ -229,8 +244,13 @@
 
                         <div class="row g-3">
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold text-muted">Tanggal Pengiriman</label>
-                                <input type="date" name="delivery_date" value="{{ old('delivery_date', date('Y-m-d', strtotime('+2 days'))) }}" min="{{ date('Y-m-d') }}" class="form-control editorial-input" required>
+                                <label class="form-label small fw-semibold text-muted">Tanggal Pengiriman (Min. H-3)</label>
+                                <input type="date"
+                                       name="delivery_date"
+                                       value="{{ old('delivery_date', now()->addDays(3)->format('Y-m-d')) }}"
+                                       min="{{ now()->addDays(3)->format('Y-m-d') }}"
+                                       class="form-control editorial-input"
+                                       required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label small fw-semibold text-muted">Jam Tiba di Lokasi</label>
@@ -248,14 +268,14 @@
                     </div>
                 </div>
 
-                <!-- KOLOM KANAN: RINGKASAN & UPLOAD BUKTI TRANSFER -->
+                <!-- KOLOM KANAN: RINGKASAN & INFO PEMBAYARAN 24 JAM -->
                 <div class="col-lg-5 anim-order-right">
                     <div class="payment-summary-blob">
                         <span class="small text-uppercase fw-bold d-block mb-1" style="color: var(--ak-saffron); letter-spacing: 0.12em;">
                             Langkah 03
                         </span>
                         <h4 class="fw-bold mb-4" style="font-family: 'Playfair Display', serif;">
-                            Ringkasan &amp; Bukti Transfer
+                            Ringkasan Pesanan
                         </h4>
 
                         <div class="glass-sub-pill mb-3">
@@ -263,31 +283,20 @@
                             <div class="display-6 fw-bold" style="color: var(--ak-saffron);" id="grand-total-display">Rp 0</div>
                         </div>
 
+    
+
                         <div class="glass-sub-pill mb-4">
-                            <div class="small fw-bold mb-2" style="color: var(--ak-saffron);">Rekening Tujuan Transfer:</div>
-                            <div class="small mb-1"><strong>BCA:</strong> 1234-567-890 a.n. Alfi Kitchen</div>
-                            <div class="small mb-0"><strong>Mandiri:</strong> 987-000-123456 a.n. Alfi Kitchen</div>
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label small fw-semibold">Metode Pembayaran</label>
-                            <select name="payment_method" class="form-select editorial-input" required>
-                                <option value="Transfer BCA" {{ old('payment_method') == 'Transfer BCA' ? 'selected' : '' }}>Transfer Bank BCA</option>
-                                <option value="Transfer Mandiri" {{ old('payment_method') == 'Transfer Mandiri' ? 'selected' : '' }}>Transfer Bank Mandiri</option>
-                                <option value="QRIS Alfi Kitchen" {{ old('payment_method') == 'QRIS Alfi Kitchen' ? 'selected' : '' }}>QRIS Alfi Kitchen</option>
-                            </select>
-                        </div>
-
-                        <div class="mb-4">
-                            <label class="form-label small fw-semibold">Unggah Bukti Transfer (JPG/PNG, Maks. 2MB) *</label>
-                            <input type="file" name="payment_proof" accept="image/png,image/jpeg,image/jpg" class="form-control editorial-input" required>
-                            <small class="d-block mt-2 opacity-75" style="font-size: 0.78rem;">
-                                Pesanan otomatis masuk jadwal verifikasi setelah bukti transfer dilampirkan.
-                            </small>
+                            <div class="d-flex align-items-start gap-2">
+                                <i class="bi bi-clock-history fs-5" style="color: var(--ak-saffron);"></i>
+                                <div class="small" style="line-height: 1.55;">
+                                    <strong class="d-block mb-1" style="color: var(--ak-saffron);">Bayar &amp; Upload Bukti di Riwayat Pesanan</strong>
+                                    Setelah klik tombol di bawah, kamu akan diarahkan ke halaman <strong>Riwayat Pesanan</strong>. Kamu punya waktu <strong>24 jam</strong> untuk transfer &amp; unggah bukti pembayaran (atau membatalkan pesanan jika berubah pikiran).
+                                </div>
+                            </div>
                         </div>
 
                         <button type="submit" class="btn btn-submit-order w-100">
-                            Kirim Pesanan Sekarang <i class="bi bi-check2-circle ms-2"></i>
+                            Buat Pesanan Sekarang <i class="bi bi-arrow-right-circle ms-2"></i>
                         </button>
                     </div>
                 </div>

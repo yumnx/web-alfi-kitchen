@@ -9,6 +9,7 @@ use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\TestimonialController;
 use App\Http\Controllers\AdminController;
+use Illuminate\Support\Facades\Gate;
 
 // ==========================================
 // AUTHENTICATION
@@ -63,6 +64,9 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/orders/{order}', [OrderController::class, 'show'])
         ->name('orders.show');
+
+    Route::patch('/orders/{order}/cancel', [OrderController::class, 'cancel'])
+        ->name('orders.cancel');
 
     // Pembayaran
     Route::post('/payments', [PaymentController::class, 'store'])
